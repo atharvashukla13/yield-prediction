@@ -16,14 +16,24 @@ def load_model(model_path: str = "yield_model.pkl"):
     """Load the trained model from file"""
     global model
     try:
+        # Check if file exists
+        if not os.path.exists(model_path):
+            print(f"❌ Model file {model_path} not found in current directory: {os.getcwd()}")
+            print(f"❌ Available files: {os.listdir('.')}")
+            return False
+            
         model = joblib.load(model_path)
         print(f"✅ Model loaded successfully from {model_path}")
+        print(f"✅ Model type: {type(model)}")
         return True
     except FileNotFoundError:
         print(f"❌ Model file {model_path} not found. Please train the model first.")
+        print(f"❌ Current directory: {os.getcwd()}")
+        print(f"❌ Available files: {os.listdir('.')}")
         return False
     except Exception as e:
         print(f"❌ Error loading model: {e}")
+        print(f"❌ Error type: {type(e)}")
         return False
 
 def _expected_feature_columns(model) -> Dict[str, Any]:
@@ -264,10 +274,29 @@ def test_endpoints():
     """Test page for API endpoints"""
     return render_template('test_endpoints.html')
 
+@app.route('/reload_model', methods=['POST'])
+def reload_model():
+    """Manually reload the model"""
+    global model
+    try:
+        success = load_model()
+        if success:
+            return jsonify({"status": "success", "message": "Model reloaded successfully"})
+        else:
+            return jsonify({"status": "error", "message": "Failed to reload model"}), 500
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
 @app.route('/health')
 def health():
     """Health check endpoint for Render"""
-    return jsonify({"status": "healthy", "model_loaded": model is not None})
+    return jsonify({
+        "status": "healthy", 
+        "model_loaded": model is not None,
+        "current_directory": os.getcwd(),
+        "available_files": os.listdir('.') if os.path.exists('.') else [],
+        "model_file_exists": os.path.exists("yield_model.pkl")
+    })
 
 if __name__ == '__main__':
     # Load model on startup
